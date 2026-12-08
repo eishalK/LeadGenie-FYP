@@ -18,7 +18,9 @@ import AICopywriterView from "./pages/Dashboard/AICopywriterView";
 import CRMView from "./pages/Dashboard/CRMView";
 import EmailMarketingView from "./pages/Dashboard/EmailMarketingView";
 import AppointmentsView from "./pages/Dashboard/AppointmentsView";
+import PublicBookingView from "./pages/Public/PublicBookingView";
 import FunnelsView from "./pages/Dashboard/FunnelsView";
+import PublicLandingView from "./pages/Public/PublicLandingView";
 import AnalyticsView from "./pages/Dashboard/FullAnalyticsView";
 import Deals from "./pages/Dashboard/DealsView";
 import CampaignView from "./pages/Dashboard/CampaignView";
@@ -38,8 +40,11 @@ function Layout() {
     location.pathname === "/funnels" ||
     location.pathname === "/analytics" ||
     location.pathname === "/campaigns" ||
-    location.pathname === "/deals";
-  return (
+    location.pathname === "/deals" ||
+    location.pathname.startsWith("/book/") ||
+    location.pathname.startsWith("/p/");
+  
+    return (
     <div className="min-h-screen bg-[#0a051a] text-white flex flex-col">
       {!hideNavAndFooter && <Navbar />}
 
@@ -58,7 +63,9 @@ function Layout() {
           <Route path="/crm" element={<CRMView />} />
           <Route path="/email-marketing" element={<EmailMarketingView />} />
           <Route path="/appointments" element={<AppointmentsView />} />
+          <Route path="/book/:ownerId" element={<PublicBookingView />} />
           <Route path="/funnels" element={<FunnelsView />} />
+          <Route path="/p/:slug" element={<PublicLandingView />} />
           <Route path="/analytics" element={<AnalyticsView />} />
           <Route path="/deals" element={<Deals />} />
           <Route path="/campaigns" element={<CampaignView />} />
