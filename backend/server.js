@@ -20,12 +20,16 @@ const authRoutes = require("./routes/authRoutes");
 const campaignRoutes = require("./routes/campaignRoutes");
 const customerRoutes = require("./routes/customerRoutes");
 const dealRoutes = require("./routes/dealRoutes");
+const appointmentRoutes = require("./routes/appointmentRoutes");
+const funnelRoutes = require("./routes/funnelRoutes");
 
 // Use routes
 app.use("/api/auth", authRoutes);
 app.use("/api/campaigns", campaignRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/deals", dealRoutes);
+app.use("/api/appointments", appointmentRoutes);
+app.use("/api/funnels", funnelRoutes);
 
 // AI Text Copywriter Endpoint
 app.post("/api/ai/generate", async (req, res) => {
