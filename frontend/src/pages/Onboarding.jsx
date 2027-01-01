@@ -10,14 +10,24 @@ import {
   Sparkles,
   BarChart3,
   TrendingUp,
-  Globe,
   ArrowRight,
   CheckSquare,
   Square,
+  Link2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-// Updated to exactly match all 8 functionalities from your document
+// Direct dependencies between LeadGenie modules
+const FEATURE_DEPENDENCIES = {
+  crm: [],
+  funnels: ["crm"],
+  appointments: [], // standalone
+  email_marketing: ["crm"],
+  ai_writer: [],
+  analytics: ["funnels"], // transitively pulls in crm
+  suggestions: [], // standalone
+};
+
 const AVAILABLE_FEATURES = [
   {
     id: "crm",
@@ -63,6 +73,31 @@ const AVAILABLE_FEATURES = [
   },
 ];
 
+// Recursively collect all dependencies required by a feature
+const getAllDependencies = (id, visited = new Set()) => {
+  const deps = FEATURE_DEPENDENCIES[id] || [];
+  for (const dep of deps) {
+    if (!visited.has(dep)) {
+      visited.add(dep);
+      getAllDependencies(dep, visited);
+    }
+  }
+  return Array.from(visited);
+};
+
+// Find which currently selected features depend on a given feature
+const getActiveDependents = (id, currentSelected) => {
+  return currentSelected.filter((selectedId) => {
+    if (selectedId === id) return false;
+    return getAllDependencies(selectedId).includes(id);
+  });
+};
+
+const getShortName = (id) => {
+  const feature = AVAILABLE_FEATURES.find((f) => f.id === id);
+  return feature ? feature.title.replace(/^\d+\.\s*/, "") : id;
+};
+
 const Onboarding = () => {
   const [selectedIds, setSelectedIds] = useState([]);
   const navigate = useNavigate();
@@ -70,9 +105,29 @@ const Onboarding = () => {
 
   const toggleFeature = (id) => {
     if (selectedIds.includes(id)) {
+      // Prevent unchecking if another active feature depends on it
+      const dependents = getActiveDependents(id, selectedIds);
+      if (dependents.length > 0) {
+        const names = dependents.map(getShortName).join(", ");
+        toast.error(`Required by: ${names}. Unselect those first.`, {
+          id: `dep-lock-${id}`,
+        });
+        return;
+      }
       setSelectedIds(selectedIds.filter((item) => item !== id));
     } else {
-      setSelectedIds([...selectedIds, id]);
+      // Auto-select this feature and all connected dependencies
+      const deps = getAllDependencies(id);
+      const newlyAdded = deps.filter((dep) => !selectedIds.includes(dep));
+      const updated = Array.from(new Set([...selectedIds, id, ...deps]));
+      setSelectedIds(updated);
+
+      if (newlyAdded.length > 0) {
+        const addedNames = newlyAdded.map(getShortName).join(", ");
+        toast.success(`Auto-selected connected features: ${addedNames}`, {
+          id: `dep-add-${id}`,
+        });
+      }
     }
   };
 
@@ -102,7 +157,6 @@ const Onboarding = () => {
       <div className="max-w-5xl w-full bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-6 md:p-10 shadow-2xl">
         {/* Header */}
         <div className="text-center mb-8 space-y-3">
-          {/* STEP TRACKER TAG ADDED HERE */}
           <span className="text-xs font-mono uppercase tracking-widest text-orange-500 bg-orange-500/10 px-3 py-1 rounded-full inline-block">
             Step 1 of 2: Select Features
           </span>
@@ -115,8 +169,8 @@ const Onboarding = () => {
             Workspace
           </h1>
           <p className="text-gray-400 text-sm max-w-xl mx-auto">
-            Select the core functionalities you want active. Your dashboard
-            layout will adapt dynamically to display only your selected modules.
+            Select the core functionalities you want active. Connected features
+            are selected automatically to keep your workflow integrated.
           </p>
         </div>
 
@@ -137,7 +191,7 @@ const Onboarding = () => {
               : "Select All Functionalities"}
           </button>
           <span className="text-xs bg-white/10 px-3 py-1 rounded-full text-gray-300 font-mono">
-            {selectedIds.length} / 7 Active
+            {selectedIds.length} / {AVAILABLE_FEATURES.length} Active
           </span>
         </div>
 
@@ -145,6 +199,10 @@ const Onboarding = () => {
           {AVAILABLE_FEATURES.map((feature) => {
             const IconComponent = feature.icon;
             const isSelected = selectedIds.includes(feature.id);
+            const activeDependents = isSelected
+              ? getActiveDependents(feature.id, selectedIds)
+              : [];
+            const directDeps = FEATURE_DEPENDENCIES[feature.id] || [];
 
             return (
               <div
@@ -157,7 +215,7 @@ const Onboarding = () => {
                 }`}
               >
                 <div
-                  className={`p-3 rounded-xl transition-colors duration-300 ${
+                  className={`p-3 rounded-xl transition-colors duration-300 shrink-0 ${
                     isSelected
                       ? "bg-orange-600 text-white"
                       : "bg-white/5 text-gray-400 group-hover:text-white"
@@ -167,18 +225,39 @@ const Onboarding = () => {
                 </div>
 
                 <div className="flex-1">
-                  <h3
-                    className={`font-semibold text-base mb-1 transition-colors ${
-                      isSelected
-                        ? "text-orange-400"
-                        : "text-white group-hover:text-orange-400"
-                    }`}
-                  >
-                    {feature.title}
-                  </h3>
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <h3
+                      className={`font-semibold text-base transition-colors ${
+                        isSelected
+                          ? "text-orange-400"
+                          : "text-white group-hover:text-orange-400"
+                      }`}
+                    >
+                      {feature.title}
+                    </h3>
+                  </div>
+
                   <p className="text-gray-400 text-xs leading-relaxed">
                     {feature.desc}
                   </p>
+
+                  {/* Dependency Indicators */}
+                  {(directDeps.length > 0 || activeDependents.length > 0) && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                      {directDeps.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-gray-400 border border-white/10">
+                          <Link2 size={10} />
+                          Auto-selects:{" "}
+                          {directDeps.map(getShortName).join(", ")}
+                        </span>
+                      )}
+                      {activeDependents.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30">
+                          Required by active module
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             );
